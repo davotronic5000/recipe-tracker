@@ -23,11 +23,17 @@ You'll need a `DATABASE_URL` to run anything that touches the database locally. 
 the Vercel Postgres database first (step 2 below), pull its env vars locally with `vercel env pull
 .env.local --environment=production`, then come back here.
 
-Push the schema to whichever database `DATABASE_URL` points at:
+Apply the schema to whichever database `DATABASE_URL` points at:
 
 ```bash
-npm run db:push
+npm run db:migrate
 ```
+
+(`db:migrate` applies the versioned SQL files in `./drizzle` and is safe to re-run. `db:push` also
+works for quick local iteration, but its interactive confirmation prompt can hang in some terminals
+— prefer `db:migrate` whenever you're not actively iterating on the schema. If you do change
+`src/db/schema.ts`, run `npm run db:generate` first to create a new migration file, commit it, then
+`db:migrate`.)
 
 Run the dev server:
 
@@ -45,10 +51,10 @@ npm run dev
    - `MCP_API_KEY` — a random secret, e.g. generate one with `openssl rand -hex 32`. This is what
      authenticates Claude's connector — treat it like a password.
    - `SITE_URL` — `https://omnomnomicon.co.uk` (used in the text Claude's tools return).
-4. Redeploy, then run the schema push once against production:
+4. Redeploy, then apply the schema once against production:
    ```bash
    vercel env pull .env.local --environment=production
-   npm run db:push
+   npm run db:migrate
    ```
    (Plain `vercel env pull` without `--environment=production` pulls the Development environment,
    which may not have `DATABASE_URL` attached — always specify `production` here.)
