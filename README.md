@@ -21,7 +21,7 @@ cp .env.example .env.local
 
 You'll need a `DATABASE_URL` to run anything that touches the database locally. Easiest path: create
 the Vercel Postgres database first (step 2 below), pull its env vars locally with `vercel env pull
-.env.local`, then come back here.
+.env.local --environment=production`, then come back here.
 
 Push the schema to whichever database `DATABASE_URL` points at:
 
@@ -45,11 +45,13 @@ npm run dev
    - `MCP_API_KEY` — a random secret, e.g. generate one with `openssl rand -hex 32`. This is what
      authenticates Claude's connector — treat it like a password.
    - `SITE_URL` — `https://omnomnomicon.co.uk` (used in the text Claude's tools return).
-4. Redeploy, then run the schema push once against production (with the Vercel env vars pulled
-   locally via `vercel env pull`):
+4. Redeploy, then run the schema push once against production:
    ```bash
+   vercel env pull .env.local --environment=production
    npm run db:push
    ```
+   (Plain `vercel env pull` without `--environment=production` pulls the Development environment,
+   which may not have `DATABASE_URL` attached — always specify `production` here.)
 
 ## 3. Connect the domain
 
