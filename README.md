@@ -1,36 +1,93 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Omnomnomicon
 
-## Getting Started
+A cutesy-cartoony-Lovecraftian recipe box, built with Next.js and deployed on Vercel. Recipes have
+an ingredients list (ordered by when they're used), a step-by-step method (with optional photos per
+step), and an optional header image of the finished dish. Claude can post recipes directly into the
+app during a chat, via a built-in remote MCP server.
 
-First, run the development server:
+## Stack
+
+- **Next.js (App Router)** on Vercel
+- **Vercel Postgres (Neon)** via Drizzle ORM — `src/db/schema.ts`
+- **Vercel Blob** for images
+- **`/api/mcp`** — a remote MCP server (using `mcp-handler`) exposing recipe tools to Claude
+
+## 1. Local setup
+
+```bash
+npm install
+cp .env.example .env.local
+```
+
+You'll need a `DATABASE_URL` to run anything that touches the database locally. Easiest path: create
+the Vercel Postgres database first (step 2 below), pull its env vars locally with `vercel env pull
+.env.local`, then come back here.
+
+Push the schema to whichever database `DATABASE_URL` points at:
+
+```bash
+npm run db:push
+```
+
+Run the dev server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 2. Deploy to Vercel
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Push this repo to GitHub and [import it into Vercel](https://vercel.com/new).
+2. In the Vercel project, go to **Storage** and add:
+   - **Postgres** (Neon) — this sets `DATABASE_URL` automatically.
+   - **Blob** — this sets `BLOB_READ_WRITE_TOKEN` automatically.
+3. Add the remaining environment variables under **Settings → Environment Variables**:
+   - `MCP_API_KEY` — a random secret, e.g. generate one with `openssl rand -hex 32`. This is what
+     authenticates Claude's connector — treat it like a password.
+   - `SITE_URL` — `https://omnomnomicon.co.uk` (used in the text Claude's tools return).
+4. Redeploy, then run the schema push once against production (with the Vercel env vars pulled
+   locally via `vercel env pull`):
+   ```bash
+   npm run db:push
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 3. Connect the domain
 
-## Learn More
+In the Vercel project, go to **Settings → Domains** and add `omnomnomicon.co.uk`. Vercel will show
+you either nameservers to point the domain at, or an A/CNAME record to add at your registrar —
+follow whichever it gives you.
 
-To learn more about Next.js, take a look at the following resources:
+## 4. Connect Claude to your recipe box
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The app exposes a remote MCP server at `https://omnomnomicon.co.uk/api/mcp` with these tools:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Tool | What it does |
+|---|---|
+| `list_recipes` | List all recipes (title, slug, tags) |
+| `get_recipe` | Fetch one recipe's full detail by slug |
+| `create_recipe` | Post a new recipe |
+| `update_recipe` | Update an existing recipe by slug |
+| `delete_recipe` | Delete a recipe by slug |
+| `set_header_image` | Attach/replace a recipe's header image from a URL |
+| `set_step_image` | Attach/replace a specific method step's photo from a URL |
 
-## Deploy on Vercel
+To add it as a custom connector in claude.ai:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Go to **Settings → Connectors → Add custom connector**.
+2. URL: `https://omnomnomicon.co.uk/api/mcp`
+3. Under authentication, choose a Bearer token and paste the `MCP_API_KEY` value you set in step 2.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Once connected, while you're developing a recipe with Claude in chat, just ask Claude to post it —
+it'll call `create_recipe` directly and give you the live link.
+
+Image URLs passed to any tool (header or step images) must be publicly reachable — the server
+downloads and stores them permanently in Vercel Blob rather than linking out.
+
+## Data model
+
+- `recipes` — title, slug, description, header image, servings/prep/cook time, tags
+- `ingredients` — belongs to a recipe, ordered, `amount` / `unit` / `name` / `notes`
+- `steps` — belongs to a recipe, ordered, `instruction` / optional `imageUrl`
+
+See `src/db/schema.ts` for the full Drizzle schema and `src/lib/recipes.ts` for the shared
+data-access layer used by both the web UI and the MCP tools.
