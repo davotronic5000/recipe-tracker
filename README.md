@@ -82,8 +82,12 @@ The app exposes a remote MCP server at `https://omnomnomicon.co.uk/api/mcp` with
 To add it as a custom connector in claude.ai:
 
 1. Go to **Settings → Connectors → Add custom connector**.
-2. URL: `https://omnomnomicon.co.uk/api/mcp`
-3. Under authentication, choose a Bearer token and paste the `MCP_API_KEY` value you set in step 2.
+2. URL: `https://omnomnomicon.co.uk/api/mcp?key=YOUR_MCP_API_KEY` (substitute the `MCP_API_KEY`
+   value you set in step 2).
+
+claude.ai's custom connector UI currently only offers OAuth for header-based auth, so the server
+also accepts the key as a `?key=` query param on the connector URL itself — no separate auth step
+needed. A request with a missing or wrong key gets a plain 401.
 
 Once connected, while you're developing a recipe with Claude in chat, just ask Claude to post it —
 it'll call `create_recipe` directly and give you the live link.

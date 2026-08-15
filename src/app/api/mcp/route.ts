@@ -216,8 +216,16 @@ const handler = createMcpHandler((server) => {
   );
 });
 
-function verifyToken(_req: Request, token?: string): AuthInfo | undefined {
-  if (!token || !process.env.MCP_API_KEY || token !== process.env.MCP_API_KEY) return undefined;
+function verifyToken(req: Request, bearerToken?: string): AuthInfo | undefined {
+  const expected = process.env.MCP_API_KEY;
+  if (!expected) return undefined;
+
+  // claude.ai's custom connector UI only supports OAuth for header-based auth, so also
+  // accept the key as a `?key=` query param — paste it straight into the connector URL.
+  const queryKey = new URL(req.url).searchParams.get("key") ?? undefined;
+  const token = bearerToken ?? queryKey;
+  if (!token || token !== expected) return undefined;
+
   return { token, clientId: "omnomnomicon-owner", scopes: ["recipes:read", "recipes:write"] };
 }
 
