@@ -31,9 +31,11 @@ npm run db:migrate
 
 (`db:migrate` applies the versioned SQL files in `./drizzle` and is safe to re-run. `db:push` also
 works for quick local iteration, but its interactive confirmation prompt can hang in some terminals
-— prefer `db:migrate` whenever you're not actively iterating on the schema. If you do change
-`src/db/schema.ts`, run `npm run db:generate` first to create a new migration file, commit it, then
-`db:migrate`.)
+— prefer `db:migrate` whenever you're not actively iterating on the schema.)
+
+**Changing the schema:** edit `src/db/schema.ts`, then run `npm run db:generate` to create a new
+versioned SQL file under `./drizzle`, and commit it. That's it — no manual apply step needed
+against production; see below.
 
 Run the dev server:
 
@@ -51,13 +53,13 @@ npm run dev
    - `MCP_API_KEY` — a random secret, e.g. generate one with `openssl rand -hex 32`. This is what
      authenticates Claude's connector — treat it like a password.
    - `SITE_URL` — `https://omnomnomicon.co.uk` (used in the text Claude's tools return).
-4. Redeploy, then apply the schema once against production:
-   ```bash
-   vercel env pull .env.local --environment=production
-   npm run db:migrate
-   ```
-   (Plain `vercel env pull` without `--environment=production` pulls the Development environment,
-   which may not have `DATABASE_URL` attached — always specify `production` here.)
+4. Redeploy. The build itself applies any pending migrations from `./drizzle` before running
+   `next build` (see `scripts/migrate.mjs`, wired into the `build` script in `package.json`) — so the
+   schema is always in sync with the deployed code, with no manual step. A build fails loudly if
+   migrations fail, rather than deploying against a mismatched schema.
+
+   (Committing a new migration file, per the "Changing the schema" note above, is the only thing you
+   ever need to do — the next deploy applies it automatically.)
 
 ## 3. Connect the domain
 
