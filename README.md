@@ -53,6 +53,9 @@ npm run dev
    - `MCP_API_KEY` — a random secret, e.g. generate one with `openssl rand -hex 32`. This is what
      authenticates Claude's connector — treat it like a password.
    - `SITE_URL` — `https://omnomnomicon.co.uk` (used in the text Claude's tools return).
+   - `ADMIN_PASSWORD` — the password required to log in at `/login` and create/edit/delete recipes on
+     the website. Browsing is public; writing is not. Changing this value instantly invalidates any
+     existing login session (see `src/lib/auth.ts`).
 4. Redeploy. The build itself applies any pending migrations from `./drizzle` before running
    `next build` (see `scripts/migrate.mjs`, wired into the `build` script in `package.json`) — so the
    schema is always in sync with the deployed code, with no manual step. A build fails loudly if
@@ -96,6 +99,16 @@ it'll call `create_recipe` directly and give you the live link.
 
 Image URLs passed to any tool (header or step images) must be publicly reachable — the server
 downloads and stores them permanently in Vercel Blob rather than linking out.
+
+## Access control
+
+Browsing (`/`, `/recipes/[slug]`) is fully public — no login needed. Creating, editing, and deleting
+recipes on the website requires logging in at `/login` with `ADMIN_PASSWORD`; this is enforced both
+in `src/middleware.ts` (redirects unauthenticated visitors away from `/recipes/new`,
+`/recipes/[slug]/edit`, and `/api/upload`) and again inside each server action / route handler via
+`requireAdmin()` in `src/lib/auth-server.ts`, so the checks don't rely on the UI alone. The MCP
+server is separately gated by `MCP_API_KEY` (see below) and requires it for every tool, including
+reads — it's for your own Claude sessions, not public browsing.
 
 ## Data model
 

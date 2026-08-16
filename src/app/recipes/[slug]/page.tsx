@@ -1,4 +1,5 @@
 import { getRecipeBySlug } from "@/lib/recipes";
+import { isAuthenticated } from "@/lib/auth-server";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RecipePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const recipe = await getRecipeBySlug(slug);
+  const [recipe, authed] = await Promise.all([getRecipeBySlug(slug), isAuthenticated()]);
   if (!recipe) notFound();
 
   return (
@@ -34,12 +35,14 @@ export default async function RecipePage({ params }: { params: Promise<{ slug: s
       <div className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-4">
           <h1 className="font-display text-4xl font-extrabold">{recipe.title}</h1>
-          <Link
-            href={`/recipes/${recipe.slug}/edit`}
-            className="shrink-0 rounded-full border border-tentacle/50 px-4 py-1.5 text-sm font-semibold text-tentacle-light hover:bg-tentacle/10 transition-colors"
-          >
-            Edit
-          </Link>
+          {authed && (
+            <Link
+              href={`/recipes/${recipe.slug}/edit`}
+              className="shrink-0 rounded-full border border-tentacle/50 px-4 py-1.5 text-sm font-semibold text-tentacle-light hover:bg-tentacle/10 transition-colors"
+            >
+              Edit
+            </Link>
+          )}
         </div>
         {recipe.description && <p className="text-parchment/75 max-w-2xl">{recipe.description}</p>}
 
