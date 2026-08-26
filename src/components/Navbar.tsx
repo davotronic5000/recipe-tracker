@@ -19,6 +19,9 @@ export default async function Navbar() {
           <Link href="/" className="text-parchment/80 hover:text-tentacle-light transition-colors">
             Recipes
           </Link>
+          <Link href="/search" className="text-parchment/80 hover:text-tentacle-light transition-colors">
+            Search
+          </Link>
           {authed ? (
             <>
               <Link

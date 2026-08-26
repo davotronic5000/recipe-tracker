@@ -1,7 +1,8 @@
 import { db } from "@/db";
 import { ingredients, recipes, steps } from "@/db/schema";
 import { uniqueSlug } from "@/lib/slug";
-import { and, desc, eq } from "drizzle-orm";
+import { parseCookMinutes } from "@/lib/time";
+import { and, desc, eq, exists, ilike, or } from "drizzle-orm";
 
 export type IngredientInput = {
   amount?: string;
@@ -30,6 +31,41 @@ export type RecipeInput = {
 
 export async function listRecipes() {
   return db.query.recipes.findMany({ orderBy: desc(recipes.updatedAt) });
+}
+
+export type RecipeSearchParams = {
+  /** Matched against recipe title and ingredient names. */
+  q?: string;
+  /** Only recipes whose parsed cook time is at or below this are returned. */
+  maxCookMinutes?: number;
+};
+
+export async function searchRecipes({ q, maxCookMinutes }: RecipeSearchParams) {
+  const query = q?.trim();
+
+  const textFilter = query
+    ? or(
+        ilike(recipes.title, `%${query}%`),
+        exists(
+          db
+            .select()
+            .from(ingredients)
+            .where(and(eq(ingredients.recipeId, recipes.id), ilike(ingredients.name, `%${query}%`))),
+        ),
+      )
+    : undefined;
+
+  const matches = await db.query.recipes.findMany({
+    where: textFilter,
+    orderBy: desc(recipes.updatedAt),
+  });
+
+  if (maxCookMinutes == null) return matches;
+
+  return matches.filter((recipe) => {
+    const minutes = parseCookMinutes(recipe.cookTime);
+    return minutes != null && minutes <= maxCookMinutes;
+  });
 }
 
 export async function getRecipeBySlug(slug: string) {
